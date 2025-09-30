@@ -66,11 +66,13 @@ func main() {
 	const workerNumber int = 3
 	const customerNumber int = 10
 
-	publicRequestPool := make(chan request, 5)
+	publicRequestCh := make(chan request, 5)
+	go timeoutCloseRequestPool(publicRequestCh, 3)
 
 	// 啟動客服
 	// 生成pool manager
-	workerPM := newWorkerPoolManager(workerNumber, publicRequestPool, 5*time.Second)
+	workerPMWG := &sync.WaitGroup{}
+	workerPM := newWorkerPoolManager(workerNumber, publicRequestCh, 5*time.Second, workerPMWG)
 
 	// 開始接受需求
 	go workerPM.StartService()
@@ -78,7 +80,7 @@ func main() {
 	// 生成客戶並傳送請求
 	clientWG := &sync.WaitGroup{}
 	for i := 0; i < customerNumber; i++ {
-		client := newClient(i, publicRequestPool, clientWG)
+		client := newClient(i, publicRequestCh, clientWG)
 		clientWG.Add(1)
 		go client.SendRequest()
 		go client.CheckResponse()
@@ -90,13 +92,20 @@ func main() {
 
 	// 客戶併發發送請求、確認回應
 }
-
-type request struct {
-	ch chan struct{}
+func timeoutCloseRequestPool(ch chan request, afterSecond int) {
+	done := time.After(time.Duration(afterSecond) * time.Second)
+	<-done
+	close(ch)
 }
 
-func newRequest(ch chan struct{}) request {
+type request struct {
+	client_id int
+	ch        chan struct{}
+}
+
+func newRequest(client_id int, ch chan struct{}) request {
 	return request{
+		client_id,
 		ch,
 	}
 }
@@ -107,15 +116,15 @@ type Client interface {
 }
 
 type client struct {
-	idx               int
+	id                int
 	publicRequestPool chan request
 	wg                *sync.WaitGroup
 	privateCh         chan struct{}
 }
 
-func newClient(idx int, publicRequestPool chan request, wg *sync.WaitGroup) *client {
+func newClient(id int, publicRequestPool chan request, wg *sync.WaitGroup) *client {
 	return &client{
-		idx:               idx,
+		id:                id,
 		publicRequestPool: publicRequestPool,
 		wg:                wg,
 		privateCh:         make(chan struct{}),
@@ -123,15 +132,15 @@ func newClient(idx int, publicRequestPool chan request, wg *sync.WaitGroup) *cli
 }
 
 func (c client) SendRequest() {
-	req := newRequest(c.privateCh)
+	req := newRequest(c.id, c.privateCh)
 	c.publicRequestPool <- req
-	fmt.Printf("client %d 送出請求\n", c.idx)
+	fmt.Printf("client %d 送出請求\n", c.id)
 }
 
 func (c client) CheckResponse() {
 	<-c.privateCh
 	c.wg.Done()
-	fmt.Printf("client %d 確認完成請求\n", c.idx)
+	fmt.Printf("client %d 確認完成請求\n", c.id)
 }
 
 type workerPoolManager struct {
@@ -139,6 +148,7 @@ type workerPoolManager struct {
 	availableWorkerQueue chan worker
 	publicRequestPool    chan request
 	timeout              time.Duration
+	wg                   *sync.WaitGroup
 	// worker pool的time out機制
 }
 
@@ -146,37 +156,37 @@ func newWorkerPoolManager(
 	workerNumber int,
 	publicRequestPool chan request,
 	timeout time.Duration,
+	wg *sync.WaitGroup,
 ) *workerPoolManager {
 	workerQueue := make(chan worker, workerNumber)
 	for i := 0; i < workerNumber; i++ {
-		workerQueue <- worker{}
+		workerQueue <- worker{i}
 	}
 	return &workerPoolManager{
 		workerNumber:         workerNumber,
 		availableWorkerQueue: workerQueue,
 		publicRequestPool:    publicRequestPool,
 		timeout:              timeout,
+		wg:                   wg,
 	}
 }
 
 func (w workerPoolManager) StartService() {
 	ctx, _ := context.WithTimeout(context.Background(), w.timeout)
-
-	done := false
-
+	w.wg.Add(1)
 	fmt.Println("Worker pm 開始服務！")
-	for !done {
-		for req := range w.publicRequestPool {
-			select {
-			case worker := <-w.availableWorkerQueue:
-				go w.processRequest(worker, req)
-			case <-ctx.Done():
-				done = true
-			}
+	defer fmt.Println("Worker pm 關閉服務！")
+	defer w.wg.Done()
+	for req := range w.publicRequestPool {
+		select {
+		case worker := <-w.availableWorkerQueue:
+			go w.processRequest(worker, req)
+		case <-ctx.Done():
+			fmt.Println("Worker pm Timeout!")
+			return // 或 break
 		}
-		done = true
 	}
-	fmt.Println("Worker pm 關閉服務！")
+
 }
 
 func (w workerPoolManager) processRequest(worker worker, req request) {
@@ -185,26 +195,17 @@ func (w workerPoolManager) processRequest(worker worker, req request) {
 	w.availableWorkerQueue <- worker
 }
 
-type worker struct{}
+type worker struct {
+	id int
+}
 
-func newWorker() worker {
-	return worker{}
+func newWorker(id int) worker {
+	return worker{id}
 }
 
 func (w worker) processRequest(req request) {
+	fmt.Printf("worker %d 開始處理 %d 顧客需求！\n", w.id, req.client_id)
 	time.Sleep(time.Duration(rand.Intn(300)+1) * time.Millisecond)
 	req.ch <- struct{}{}
-	fmt.Println("worker處理完成！")
+	fmt.Printf("worker %d 處理完成！\n", w.id)
 }
-
-// func (w workerPoolManager) worker(req request) {
-// 	// get task
-// 	for {
-// 		// process request
-// 		select{
-// 		case req := <-w.queue:
-// 			time.Sleep(time.Duration((rand.Intn(300) + 1)) * time.Millisecond)
-
-// 	}
-
-// }

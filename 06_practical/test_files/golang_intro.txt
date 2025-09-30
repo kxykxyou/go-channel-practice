@@ -1,0 +1,18 @@
+Go 是一種開源的程式語言，由 Google 開發。
+它具有簡潔的語法和強大的並發處理能力。
+Channel 是 Go 語言中用於 goroutine 間通訊的重要機制。
+
+透過 Channel，我們可以實現：
+- 資料傳遞
+- 同步機制  
+- 並發控制
+- 錯誤處理
+
+Go 的哲學是：「不要透過共享記憶體來通訊，而是透過通訊來共享記憶體」。
+這使得 Go 程式更加安全和易於理解。
+
+Channel 有兩種類型：
+1. 無緩衝 Channel (Unbuffered Channel)
+2. 有緩衝 Channel (Buffered Channel)
+
+學習 Go 語言的 Channel 機制對於開發高效能的並發程式非常重要。

@@ -1,0 +1,37 @@
+後端開發涉及多個領域的知識和技能。
+
+核心技術棧：
+- 程式語言: Go, Java, Python, Node.js
+- 資料庫: MySQL, PostgreSQL, MongoDB, Redis
+- 訊息佇列: RabbitMQ, Apache Kafka, NATS
+- 容器化: Docker, Kubernetes
+- 雲端服務: AWS, GCP, Azure
+
+系統設計原則：
+1. 高可用性 (High Availability)
+2. 可擴展性 (Scalability)  
+3. 效能優化 (Performance Optimization)
+4. 安全性 (Security)
+5. 監控與日誌 (Monitoring & Logging)
+
+常見的後端架構模式：
+- 微服務架構 (Microservices)
+- 事件驅動架構 (Event-Driven Architecture)
+- CQRS (Command Query Responsibility Segregation)
+- 領域驅動設計 (Domain-Driven Design)
+
+API 設計最佳實踐：
+- RESTful API 設計
+- GraphQL 實作
+- gRPC 服務
+- API 版本控制
+- 認證與授權
+
+效能優化技巧：
+- 資料庫索引優化
+- 快取策略
+- 負載平衡
+- CDN 使用
+- 程式碼優化
+
+後端開發者需要具備全端思維，理解整個系統的運作流程。

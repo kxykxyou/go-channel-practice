@@ -1,0 +1,20 @@
+併發程式設計是現代軟體開發的重要技能。
+在多核心處理器時代，善用並發可以大幅提升程式效能。
+
+Go 語言提供了豐富的並發原語：
+- Goroutines: 輕量級的執行緒
+- Channels: 用於 goroutine 間的通訊
+- Select: 多路選擇器
+- Mutex: 互斥鎖
+- WaitGroup: 等待群組
+
+並發程式設計的挑戰包括：
+1. 競態條件 (Race Conditions)
+2. 死鎖 (Deadlocks)  
+3. 資源競爭 (Resource Contention)
+4. 記憶體一致性 (Memory Consistency)
+
+正確使用這些工具可以寫出高效且安全的並發程式。
+Channel 模式如 Pipeline、Fan-in/Fan-out、Worker Pool 等都是實用的設計模式。
+
+掌握並發程式設計需要大量的實踐和經驗累積。

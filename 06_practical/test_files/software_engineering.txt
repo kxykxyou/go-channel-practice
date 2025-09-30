@@ -1,0 +1,32 @@
+軟體工程是一門關於如何系統化開發軟體的學科。
+
+軟體開發生命週期：
+1. 需求分析 (Requirements Analysis)
+2. 系統設計 (System Design)
+3. 實作開發 (Implementation)
+4. 測試驗證 (Testing)
+5. 部署上線 (Deployment)
+6. 維護更新 (Maintenance)
+
+開發方法論：
+- 瀑布模型 (Waterfall Model)
+- 敏捷開發 (Agile Development)
+- Scrum 框架
+- DevOps 實踐
+
+版本控制：
+Git 是現代軟體開發不可或缺的工具。
+分支策略、合併衝突處理、協作流程都很重要。
+
+程式碼品質：
+- 程式碼審查 (Code Review)
+- 單元測試 (Unit Testing)
+- 整合測試 (Integration Testing)
+- 重構 (Refactoring)
+- 設計模式 (Design Patterns)
+
+團隊協作：
+良好的溝通、文件撰寫、知識分享對專案成功至關重要。
+
+持續學習是軟體工程師的基本素養。
+技術日新月異，保持學習熱忱才能跟上時代。

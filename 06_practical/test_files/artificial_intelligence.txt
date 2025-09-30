@@ -1,0 +1,33 @@
+人工智慧正在改變世界。
+
+AI 發展歷程：
+從 1950 年代的圖靈測試開始，人工智慧經歷了多次起伏。
+現在我們正處於第三次 AI 浪潮中。
+
+機器學習類型：
+- 監督式學習 (Supervised Learning)
+- 非監督式學習 (Unsupervised Learning)  
+- 強化學習 (Reinforcement Learning)
+- 深度學習 (Deep Learning)
+
+應用領域：
+1. 自然語言處理 (NLP)
+2. 電腦視覺 (Computer Vision)
+3. 語音識別 (Speech Recognition)
+4. 推薦系統 (Recommendation Systems)
+5. 自動駕駛 (Autonomous Driving)
+
+大型語言模型 (LLMs)：
+GPT、BERT、ChatGPT 等模型展現了令人驚艷的能力。
+它們可以理解和生成人類語言，協助各種任務。
+
+AI 倫理議題：
+- 演算法偏見
+- 隱私保護
+- 工作取代
+- 決策透明度
+- 責任歸屬
+
+未來展望：
+人工智慧將繼續發展，與人類協作創造更美好的世界。
+重要的是要負責任地開發和使用 AI 技術。
