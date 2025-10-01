@@ -65,7 +65,7 @@ func main() {
 	targetDir := os.Args[1]
 	workerLimit := 3
 	nextTab := "\n    "
-	outputFormat := "File Path: %s" + nextTab + "Word Count: %d" + nextTab + "Line Count: %d" + nextTab + "Size: %d" + nextTab + "Duration: %s" + "\n"
+	outputFormat := "File Path: %s" + nextTab + "Word Count: %d" + nextTab + "Line Count: %d" + nextTab + "Size: %d" + nextTab + "Duration: %f" + "\n"
 
 	stats := &ProcessStats{
 		Mu:            &sync.Mutex{},
@@ -90,6 +90,7 @@ func main() {
 	workerPool := make(chan struct{}, workerLimit)
 	cancelChan := make(chan struct{})
 
+	// initial worker pool token
 	for i := 0; i < workerLimit; i++ {
 		workerPool <- struct{}{}
 	}
@@ -101,7 +102,7 @@ func main() {
 	// TODO: 步驟 3 - 啟動 worker pool
 
 	// 建議啟動 3-5 個 worker
-	go WorkerPoolPattern(fileChan, resultChan, errorChan, workerPool, cancelChan)
+	go WorkerPoolPattern(targetDir, fileChan, resultChan, errorChan, workerPool, cancelChan)
 
 	// TODO: 步驟 4 - 啟動進度追蹤器
 	go progressReporter(stats)
@@ -119,7 +120,7 @@ func main() {
 		case result, ok := <-resultChan:
 			if ok {
 				stats.UpdateSuccessResult(result)
-				fmt.Printf(outputFormat, result.FilePath, result.WordCount, result.LineCount, result.Size, result.Duration.Seconds)
+				fmt.Printf(outputFormat, result.FilePath, result.WordCount, result.LineCount, result.Size, result.Duration.Seconds())
 			} else {
 				done = true
 			}
@@ -130,8 +131,8 @@ func main() {
 }
 
 // fileScanner 掃描目錄中的所有 .txt 檔案
-func fileScanner(targetDir string, fileChan chan<- string, cancelChan <-chan struct{}) {
-	defer close(fileChan)
+func fileScanner(targetDir string, filePathChan chan<- string, cancelChan <-chan struct{}) {
+	defer close(filePathChan)
 
 	// TODO: 實現目錄掃描邏輯
 	// 1. 使用 filepath.Walk 遍歷目錄
@@ -149,7 +150,7 @@ func fileScanner(targetDir string, fileChan chan<- string, cancelChan <-chan str
 			return fmt.Errorf("掃描被取消")
 		default:
 			if strings.HasSuffix(info.Name(), ".txt") {
-				fileChan <- info.Name()
+				filePathChan <- filepath.Join(targetDir, info.Name())
 			}
 		}
 
@@ -157,17 +158,20 @@ func fileScanner(targetDir string, fileChan chan<- string, cancelChan <-chan str
 		return nil
 	})
 
-	close(fileChan)
 }
 
 // fileWorker 處理單一檔案
 func WorkerPoolPattern(
+	targetDir string,
 	fileChan <-chan string,
 	resultChan chan<- FileResult,
 	errorChan chan<- FileError,
 	workerPool chan struct{},
 	cancelChan <-chan struct{},
 ) {
+	wg := &sync.WaitGroup{}
+	defer close(resultChan)
+	defer wg.Wait()
 
 	// TODO: 實現 worker 邏輯
 	// 1. 從 workerPool 取得工作權限
@@ -181,26 +185,28 @@ func WorkerPoolPattern(
 		select {
 		case <-cancelChan:
 			return
-		case filePath, ok := <-fileChan:
+		default:
+			filePath, ok := <-fileChan
 			if !ok {
 				return // fileChan 已關閉
 			}
 
-			// 取得工作權限
-			<-workerPool
-
 			// 處理檔案
-			go processFile(filePath, errorChan, resultChan)
+			wg.Add(1)
+			go processFile(workerPool, filePath, errorChan, resultChan, wg)
 
-			// 釋放權限
-			workerPool <- struct{}{}
 		}
 	}
 }
 
 // processFile 處理單個檔案，返回統計結果
-func processFile(filePath string, errorChan chan<- FileError, resultChan chan<- FileResult) {
+func processFile(workerPool chan struct{}, filePath string, errorChan chan<- FileError, resultChan chan<- FileResult, wg *sync.WaitGroup) {
+	defer wg.Done()
 	startTime := time.Now()
+
+	// 取得工作權限
+	<-workerPool
+	defer func() { workerPool <- struct{}{} }() // 確保權限被釋放
 
 	// TODO: 實現檔案處理邏輯
 	// 1. 讀取檔案內容
@@ -211,7 +217,7 @@ func processFile(filePath string, errorChan chan<- FileError, resultChan chan<- 
 	}
 
 	// 2. 統計字數（按空格分割）
-	wc := len(strings.Trim(string(f), " "))
+	wc := len(strings.Fields(string(f)))
 	// 3. 統計行數（按換行分割）
 
 	lc := strings.Count(string(f), "\n")
