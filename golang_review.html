@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Go 語言學習精華 — Channel & Protobuf 面試複習</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3348;
+    --text: #e2e8f0;
+    --muted: #8892a4;
+    --accent: #7c6af7;
+    --accent2: #56cfb2;
+    --accent3: #f59e4e;
+    --danger: #f06b6b;
+    --success: #56cfb2;
+    --code-bg: #111827;
+    --keyword: #c792ea;
+    --string: #c3e88d;
+    --comment: #637777;
+    --func: #82aaff;
+    --type: #ffcb6b;
+    --number: #f78c6c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    display: flex;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: 240px;
+    min-height: 100vh;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    position: fixed;
+    top: 0; left: 0;
+    overflow-y: auto;
+    padding: 20px 0;
+    z-index: 100;
+  }
+  #sidebar .logo {
+    padding: 0 20px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  #sidebar a {
+    display: block;
+    padding: 6px 20px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    transition: color .15s, background .15s;
+    border-left: 3px solid transparent;
+  }
+  #sidebar a:hover, #sidebar a.active {
+    color: var(--text);
+    background: var(--surface2);
+    border-left-color: var(--accent);
+  }
+  #sidebar .section-label {
+    padding: 12px 20px 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ── MAIN ── */
+  #main {
+    margin-left: 240px;
+    padding: 40px 48px;
+    max-width: 960px;
+    flex: 1;
+  }
+
+  /* ── HEADER ── */
+  .page-header {
+    margin-bottom: 48px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .page-header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .page-header p {
+    color: var(--muted);
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .badge-blue { background: rgba(124,106,247,.2); color: var(--accent); }
+  .badge-green { background: rgba(86,207,178,.2); color: var(--accent2); }
+  .badge-orange { background: rgba(245,158,78,.2); color: var(--accent3); }
+  .badge-red { background: rgba(240,107,107,.2); color: var(--danger); }
+
+  /* ── SECTION ── */
+  .section {
+    margin-bottom: 56px;
+    scroll-margin-top: 24px;
+  }
+  .section h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section h2 .icon {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .section h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent2);
+    margin: 24px 0 12px;
+    padding-left: 12px;
+    border-left: 3px solid var(--accent2);
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+
+  /* ── CODE ── */
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  code {
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    font-size: 13px;
+  }
+  p code, li code {
+    background: var(--surface2);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 12px;
+    color: var(--accent2);
+  }
+  .kw  { color: var(--keyword); }
+  .fn  { color: var(--func); }
+  .str { color: var(--string); }
+  .cmt { color: var(--comment); font-style: italic; }
+  .num { color: var(--number); }
+  .tp  { color: var(--type); }
+  .hl  { background: rgba(124,106,247,.15); border-radius: 3px; }
+
+  /* ── GRID ── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+  /* ── COMPARISON TABLE ── */
+  .compare {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 12px 0;
+  }
+  .compare th {
+    background: var(--surface2);
+    padding: 8px 14px;
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .compare td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .compare tr:last-child td { border-bottom: none; }
+  .compare tr:hover td { background: rgba(255,255,255,.02); }
+
+  /* ── CALLOUT ── */
+  .callout {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 14px 0;
+    font-size: 13.5px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .callout-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .callout.warn  { background: rgba(245,158,78,.1); border-left: 3px solid var(--accent3); }
+  .callout.info  { background: rgba(124,106,247,.1); border-left: 3px solid var(--accent); }
+  .callout.tip   { background: rgba(86,207,178,.1);  border-left: 3px solid var(--accent2); }
+  .callout.danger{ background: rgba(240,107,107,.1); border-left: 3px solid var(--danger); }
+
+  /* ── PATTERN FLOW ── */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+    font-size: 13px;
+  }
+  .flow-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .flow-arrow { color: var(--accent); font-weight: bold; }
+  .flow-chan {
+    background: rgba(124,106,247,.15);
+    border: 1px solid rgba(124,106,247,.4);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  /* ── INTERVIEW TIPS ── */
+  .interview-box {
+    background: linear-gradient(135deg, rgba(124,106,247,.08), rgba(86,207,178,.06));
+    border: 1px solid rgba(124,106,247,.3);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin: 16px 0;
+  }
+  .interview-box .title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  .interview-box ul { padding-left: 20px; }
+  .interview-box li { margin: 6px 0; font-size: 13.5px; }
+
+  /* ── BULLETS ── */
+  ul, ol { padding-left: 20px; }
+  li { margin: 5px 0; font-size: 13.5px; }
+  p { margin: 8px 0; font-size: 13.5px; }
+
+  /* ── RULE ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 900px) {
+    #sidebar { display: none; }
+    #main { margin-left: 0; padding: 24px 20px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .grid3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+<nav id="sidebar">
+  <div class="logo">Go 面試複習</div>
+
+  <div class="section-label">Channel 基礎</div>
+  <a href="#why-channel">為什麼需要 Channel</a>
+  <a href="#channel-types">Unbuffered vs Buffered</a>
+  <a href="#directional">方向性 Channel</a>
+  <a href="#close-ops">Close 與迭代</a>
+
+  <div class="section-label">同步控制</div>
+  <a href="#select">Select 語句</a>
+  <a href="#waitgroup">WaitGroup</a>
+  <a href="#semaphore">Semaphore 模式</a>
+  <a href="#timeout">Timeout 模式</a>
+  <a href="#cancellation">取消模式</a>
+
+  <div class="section-label">進階模式</div>
+  <a href="#pipeline">Pipeline</a>
+  <a href="#fanout">Fan-out / Fan-in</a>
+  <a href="#workerpool">Worker Pool</a>
+  <a href="#error-handling">並發錯誤處理</a>
+
+  <div class="section-label">Protobuf</div>
+  <a href="#proto-basics">Proto3 基礎</a>
+  <a href="#proto-validate">protoc-gen-validate</a>
+  <a href="#proto-go">Go 整合</a>
+
+  <div class="section-label">面試重點</div>
+  <a href="#interview-qa">常見面試題 Q&A</a>
+  <a href="#gotchas">常見陷阱</a>
+</nav>
+
+<!-- ═══════════════════ MAIN ═══════════════════ -->
+<main id="main">
+
+<div class="page-header">
+  <h1>Go 語言學習精華</h1>
+  <p>Channel 並發模式 + Protocol Buffers 驗證 — 面試複習用</p>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 1 — 為什麼需要 Channel
+═════════════════════════════════════════ -->
+<div class="section" id="why-channel">
+  <h2><span class="icon" style="background:rgba(124,106,247,.15)">📡</span> 為什麼需要 Channel</h2>
+
+  <div class="card">
+    <div class="card-title">核心問題</div>
+    <p>多個 Goroutine 同時跑，主程式不知道它們何時完成，用 <code>time.Sleep</code> 猜時間 → 不可靠、也不知道結果。</p>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h3>❌ 沒有 Channel — 問題</h3>
+      <pre><code><span class="kw">go</span> <span class="fn">cookDish1</span>()
+<span class="kw">go</span> <span class="fn">cookDish2</span>()
+<span class="cmt">// 猜時間，不知道是否真的完成</span>
+time.Sleep(<span class="num">2</span> * time.Second)</code></pre>
+      <ul>
+        <li>競態條件 (race condition)</li>
+        <li>無法確認完成時機</li>
+        <li>無法傳遞結果</li>
+      </ul>
+    </div>
+    <div>
+      <h3>✅ 有 Channel — 解法</h3>
+      <pre><code>done := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">string</span>)
+<span class="kw">go</span> <span class="fn">cook1</span>(done)
+<span class="kw">go</span> <span class="fn">cook2</span>(done)
+<span class="cmt">// 等待兩次完成通知</span>
+<span class="kw">for</span> i := <span class="num">0</span>; i < <span class="num">2</span>; i++ {
+    msg := <-done
+    fmt.Println(msg)
+}</code></pre>
+      <ul>
+        <li>精確同步</li>
+        <li>傳遞結果</li>
+        <li>清晰的控制流</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <span class="callout-icon">💡</span>
+    <div><strong>Channel 本質：</strong>Goroutine 之間安全傳遞資料的管道。Go 哲學：<em>"Do not communicate by sharing memory; instead, share memory by communicating."</em></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 2 — Unbuffered vs Buffered
+═════════════════════════════════════════ -->
+<div class="section" id="channel-types">
+  <h2><span class="icon" style="background:rgba(86,207,178,.15)">⚡</span> Unbuffered vs Buffered Channel</h2>
+
+  <table class="compare">
+    <tr>
+      <th>屬性</th>
+      <th>Unbuffered <code>make(chan T)</code></th>
+      <th>Buffered <code>make(chan T, n)</code></th>
+    </tr>
+    <tr>
+      <td>建立方式</td>
+      <td><code>ch := make(chan int)</code></td>
+      <td><code>ch := make(chan int, 3)</code></td>
+    </tr>
+    <tr>
+      <td>發送阻塞時機</td>
+      <td>每次發送都阻塞，直到有人接收</td>
+      <td>緩衝滿了才阻塞</td>
+    </tr>
+    <tr>
+      <td>接收阻塞時機</td>
+      <td>沒有資料時阻塞</td>
+      <td>緩衝空了才阻塞</td>
+    </tr>
+    <tr>
+      <td>同步性</td>
+      <td>強同步（sender & receiver 同時就緒）</td>
+      <td>鬆耦合（可暫存，不需同時就緒）</td>
+    </tr>
+    <tr>
+      <td>典型用途</td>
+      <td>Goroutine 完成通知、互斥</td>
+      <td>限制並發數、批次收集結果</td>
+    </tr>
+  </table>
+
+  <div class="grid2">
+    <div>
+      <h3>Unbuffered 示例</h3>
+      <pre><code>ch := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">int</span>)    <span class="cmt">// 容量 0</span>
+
+<span class="kw">go func</span>() {
+    ch <- <span class="num">100</span>  <span class="cmt">// 阻塞，等接收</span>
+}()
+
+v := <-ch  <span class="cmt">// 接收，雙方同步</span></code></pre>
+    </div>
+    <div>
+      <h3>Buffered 示例</h3>
+      <pre><code>ch := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">int</span>, <span class="num">3</span>)  <span class="cmt">// 容量 3</span>
+
+<span class="cmt">// 不阻塞，直到塞第 4 個</span>
+ch <- <span class="num">1</span>
+ch <- <span class="num">2</span>
+ch <- <span class="num">3</span>
+
+fmt.Println(<span class="fn">len</span>(ch))  <span class="cmt">// 3</span>
+fmt.Println(<span class="fn">cap</span>(ch))  <span class="cmt">// 3</span></code></pre>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <div><strong>Deadlock 條件：</strong>Unbuffered channel 若在主 goroutine 裡直接 <code>ch &lt;- val</code> 且沒有其他 goroutine 接收，會立即 deadlock。</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 3 — 方向性 Channel
+═════════════════════════════════════════ -->
+<div class="section" id="directional">
+  <h2><span class="icon" style="background:rgba(245,158,78,.15)">🎯</span> 方向性 Channel（Directional）</h2>
+
+  <p>在函數參數上限制 channel 的使用方向，讓編譯器幫你擋住誤操作。</p>
+
+  <pre><code><span class="cmt">// 雙向 (預設)</span>
+<span class="kw">var</span> ch <span class="kw">chan</span> <span class="tp">string</span>
+
+<span class="cmt">// 只能發送 — 傳入 goroutine 讓它「報告」</span>
+<span class="kw">func</span> <span class="fn">producer</span>(out <span class="kw">chan<-</span> <span class="tp">string</span>) {
+    out <- <span class="str">"done"</span>
+    <span class="cmt">// &lt;-out  ← 編譯錯誤</span>
+}
+
+<span class="cmt">// 只能接收 — 傳入消費者讓它「讀取」</span>
+<span class="kw">func</span> <span class="fn">consumer</span>(in <span class="kw"><-chan</span> <span class="tp">string</span>) {
+    msg := <-in
+    <span class="cmt">// in &lt;- "x"  ← 編譯錯誤</span>
+}</code></pre>
+
+  <table class="compare">
+    <tr><th>型別</th><th>語法</th><th>說明</th></tr>
+    <tr><td>雙向</td><td><code>chan T</code></td><td>可讀可寫，建立時使用</td></tr>
+    <tr><td>只寫</td><td><code>chan&lt;- T</code></td><td>只能發送，Producer 用</td></tr>
+    <tr><td>只讀</td><td><code>&lt;-chan T</code></td><td>只能接收，Consumer 用</td></tr>
+  </table>
+
+  <div class="callout tip">
+    <span class="callout-icon">✅</span>
+    <div>雙向 channel 可以隱性轉換為單向：<code>func f(ch chan&lt;- string)</code> 傳入 <code>make(chan string)</code> 完全合法。反過來不行。</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 4 — Close 與迭代
+═════════════════════════════════════════ -->
+<div class="section" id="close-ops">
+  <h2><span class="icon" style="background:rgba(240,107,107,.15)">🔒</span> Close 操作與迭代</h2>
+
+  <div class="grid2">
+    <div>
+      <h3>關閉 Channel</h3>
+      <pre><code><span class="fn">close</span>(ch)  <span class="cmt">// 只有 sender 能關閉</span>
+
+<span class="cmt">// 關閉後接收：得到零值 + ok=false</span>
+v, ok := <-ch
+<span class="kw">if</span> !ok {
+    fmt.Println(<span class="str">"channel closed"</span>)
+}</code></pre>
+    </div>
+    <div>
+      <h3>for range 自動偵測關閉</h3>
+      <pre><code><span class="kw">for</span> v := <span class="kw">range</span> ch {
+    fmt.Println(v)
+    <span class="cmt">// 自動在 close(ch) 後退出</span>
+}
+<span class="cmt">// 等同於：</span>
+<span class="kw">for</span> {
+    v, ok := <-ch
+    <span class="kw">if</span> !ok { <span class="kw">break</span> }
+    fmt.Println(v)
+}</code></pre>
+    </div>
+  </div>
+
+  <div class="callout danger">
+    <span class="callout-icon">🚫</span>
+    <div>
+      <strong>不可以做的事：</strong>
+      <ul style="margin-top:6px">
+        <li>對已關閉的 channel 再次 <code>close()</code> → panic</li>
+        <li>向已關閉的 channel 發送資料 → panic</li>
+        <li>由接收方呼叫 <code>close()</code>（語意不明，應由生產者關閉）</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Channel 狀態摘要</h3>
+  <table class="compare">
+    <tr><th>操作</th><th>nil channel</th><th>空 channel</th><th>有資料 channel</th><th>已關閉 channel</th></tr>
+    <tr><td>發送 <code>ch &lt;- v</code></td><td>永久阻塞</td><td>阻塞</td><td>成功</td><td>panic</td></tr>
+    <tr><td>接收 <code>&lt;-ch</code></td><td>永久阻塞</td><td>阻塞</td><td>成功</td><td>零值</td></tr>
+    <tr><td>關閉 <code>close(ch)</code></td><td>panic</td><td>成功</td><td>成功</td><td>panic</td></tr>
+  </table>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 5 — Select
+═════════════════════════════════════════ -->
+<div class="section" id="select">
+  <h2><span class="icon" style="background:rgba(124,106,247,.15)">🔀</span> Select 語句</h2>
+
+  <p><code>select</code> 是專為 channel 設計的多路複用，一次監聽多個 channel，誰先就緒就執行誰。</p>
+
+  <div class="grid2">
+    <div>
+      <h3>基本語法</h3>
+      <pre><code><span class="kw">select</span> {
+<span class="kw">case</span> msg := <-ch1:
+    fmt.Println(<span class="str">"ch1:"</span>, msg)
+<span class="kw">case</span> msg := <-ch2:
+    fmt.Println(<span class="str">"ch2:"</span>, msg)
+<span class="kw">case</span> ch3 <- <span class="str">"value"</span>:
+    fmt.Println(<span class="str">"sent to ch3"</span>)
+<span class="kw">default</span>:
+    fmt.Println(<span class="str">"no channel ready"</span>)
+}</code></pre>
+    </div>
+    <div>
+      <h3>多個 channel 同時就緒</h3>
+      <pre><code><span class="cmt">// 若多個 case 同時 ready →
+// Go runtime 隨機選一個</span>
+
+<span class="cmt">// 用 for + select 持續監聽</span>
+<span class="kw">for</span> {
+    <span class="kw">select</span> {
+    <span class="kw">case</span> v := <-data:
+        process(v)
+    <span class="kw">case</span> <-quit:
+        <span class="kw">return</span>
+    }
+}</code></pre>
+    </div>
+  </div>
+
+  <h3>三種用法場景</h3>
+  <div class="grid3">
+    <div class="card">
+      <div class="card-title">非阻塞嘗試</div>
+      <pre style="margin:0"><code><span class="kw">select</span> {
+<span class="kw">case</span> v := <-ch:
+    use(v)
+<span class="kw">default</span>:
+    <span class="cmt">// ch 沒資料時不等</span>
+}</code></pre>
+    </div>
+    <div class="card">
+      <div class="card-title">Timeout</div>
+      <pre style="margin:0"><code><span class="kw">select</span> {
+<span class="kw">case</span> v := <-ch:
+    use(v)
+<span class="kw">case</span> <-time.After(
+    <span class="num">3</span>*time.Second):
+    log(<span class="str">"timeout"</span>)
+}</code></pre>
+    </div>
+    <div class="card">
+      <div class="card-title">取消信號</div>
+      <pre style="margin:0"><code><span class="kw">select</span> {
+<span class="kw">case</span> v := <-work:
+    process(v)
+<span class="kw">case</span> <-ctx.Done():
+    <span class="kw">return</span>
+}</code></pre>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <div><strong>select 對 nil channel 的處理：</strong>nil channel 的 case 永遠不會被選中，可以用來動態開啟/關閉某個分支。</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 6 — WaitGroup
+═════════════════════════════════════════ -->
+<div class="section" id="waitgroup">
+  <h2><span class="icon" style="background:rgba(86,207,178,.15)">⏳</span> sync.WaitGroup</h2>
+
+  <p>等待一批 Goroutine 全部完成的標準工具。搭配 Channel 使用，可以等待所有 worker 做完再關閉結果 channel。</p>
+
+  <pre><code><span class="kw">var</span> wg sync.WaitGroup
+
+<span class="kw">for</span> i := <span class="num">0</span>; i < <span class="num">5</span>; i++ {
+    wg.<span class="fn">Add</span>(<span class="num">1</span>)              <span class="cmt">// 每啟動一個加 1</span>
+    <span class="kw">go func</span>(id <span class="tp">int</span>) {
+        <span class="kw">defer</span> wg.<span class="fn">Done</span>()  <span class="cmt">// goroutine 結束時減 1，defer 確保一定執行</span>
+        doWork(id)
+    }(i)
+}
+
+wg.<span class="fn">Wait</span>()  <span class="cmt">// 阻塞，直到計數歸零</span></code></pre>
+
+  <h3>WaitGroup + Channel 組合：等全部完成再關閉</h3>
+  <pre><code>resultCh := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">int</span>)
+<span class="kw">var</span> wg sync.WaitGroup
+
+<span class="kw">for</span> _, v := <span class="kw">range</span> jobs {
+    wg.<span class="fn">Add</span>(<span class="num">1</span>)
+    <span class="kw">go func</span>(j <span class="tp">int</span>) {
+        <span class="kw">defer</span> wg.<span class="fn">Done</span>()
+        resultCh <- process(j)
+    }(v)
+}
+
+<span class="cmt">// 單獨一個 goroutine 等全部完成後關閉</span>
+<span class="kw">go func</span>() {
+    wg.<span class="fn">Wait</span>()
+    <span class="fn">close</span>(resultCh)
+}()
+
+<span class="kw">for</span> r := <span class="kw">range</span> resultCh {  <span class="cmt">// close 後自動結束</span>
+    collect(r)
+}</code></pre>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 7 — Semaphore
+═════════════════════════════════════════ -->
+<div class="section" id="semaphore">
+  <h2><span class="icon" style="background:rgba(245,158,78,.15)">🚦</span> Semaphore 模式</h2>
+
+  <p>用有緩衝 Channel（容量 = 並發上限）限制同時活躍的 Goroutine 數，保護資源不被過度消耗。</p>
+
+  <div class="flow">
+    <div class="flow-box">Task</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-chan">sem &lt;- struct{}{} <br><small>acquire (可能阻塞)</small></div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box">Work</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-chan">&lt;-sem <br><small>release</small></div>
+  </div>
+
+  <pre><code><span class="kw">const</span> concurrencyLimit = <span class="num">5</span>
+sem := <span class="fn">make</span>(<span class="kw">chan</span> <span class="kw">struct</span>{}, concurrencyLimit)
+<span class="kw">var</span> wg sync.WaitGroup
+
+<span class="kw">for</span> i := <span class="num">0</span>; i < <span class="num">30</span>; i++ {
+    sem <- <span class="kw">struct</span>{}{}   <span class="cmt">// acquire：滿了會阻塞</span>
+    wg.<span class="fn">Add</span>(<span class="num">1</span>)
+    <span class="kw">go func</span>(id <span class="tp">int</span>) {
+        <span class="kw">defer</span> wg.<span class="fn">Done</span>()
+        <span class="kw">defer func</span>() { <-sem }()  <span class="cmt">// release：用 defer 確保釋放</span>
+        doHeavyWork(id)
+    }(i)
+}
+wg.<span class="fn">Wait</span>()</code></pre>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Semaphore vs Worker Pool</div>
+      <ul>
+        <li><strong>Semaphore：</strong>任務自己決定啟 goroutine，只限制上限</li>
+        <li><strong>Worker Pool：</strong>維持固定數量的常駐 worker</li>
+        <li>Semaphore 更靈活，Worker Pool 更省資源（不重複建立 goroutine）</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">常見陷阱</div>
+      <ul>
+        <li>忘記釋放 <code>&lt;-sem</code> → token 泄漏，永遠卡住</li>
+        <li>用 <code>len(sem) &lt; limit</code> 判斷再送 → busy loop，直接送即可</li>
+        <li>不需要 <code>close(sem)</code>，任務完成後程式自然結束</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout tip">
+    <span class="callout-icon">💡</span>
+    <div>用 <code>chan struct{}{}</code> 而非 <code>chan bool</code>，因為 <code>struct{}{}</code> 不佔記憶體（零大小），語意上也更清楚表示「token」。</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 8 — Timeout
+═════════════════════════════════════════ -->
+<div class="section" id="timeout">
+  <h2><span class="icon" style="background:rgba(240,107,107,.15)">⏰</span> Timeout 模式</h2>
+
+  <div class="grid2">
+    <div>
+      <h3>單一操作 Timeout</h3>
+      <pre><code>resultCh := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">int</span>)
+<span class="kw">go</span> <span class="fn">worker</span>(resultCh)
+
+<span class="kw">select</span> {
+<span class="kw">case</span> v := <-resultCh:
+    fmt.Println(<span class="str">"got:"</span>, v)
+<span class="kw">case</span> <-time.After(<span class="num">150</span>*time.Millisecond):
+    fmt.Println(<span class="str">"timeout"</span>)
+}</code></pre>
+    </div>
+    <div>
+      <h3>多 Worker 總體 Timeout</h3>
+      <pre><code><span class="cmt">// deadline 必須在迴圈外建立！</span>
+deadline := time.After(overallTimeout)
+received := <span class="num">0</span>
+
+<span class="kw">for</span> received < total {
+    <span class="kw">select</span> {
+    <span class="kw">case</span> r := <-resultCh:
+        results = <span class="fn">append</span>(results, r)
+        received++
+    <span class="kw">case</span> <-deadline:
+        <span class="kw">goto</span> done
+    }
+}
+done:</code></pre>
+    </div>
+  </div>
+
+  <div class="callout danger">
+    <span class="callout-icon">🚫</span>
+    <div><strong>關鍵錯誤：</strong>把 <code>time.After()</code> 放在迴圈內 → 每次迴圈重建 timer，期限不斷延後，導致實際上永遠不超時。</div>
+  </div>
+
+  <h3>使用 context.WithTimeout（更佳實踐）</h3>
+  <pre><code>ctx, cancel := context.<span class="fn">WithTimeout</span>(context.Background(), <span class="num">1</span>*time.Second)
+<span class="kw">defer</span> <span class="fn">cancel</span>()   <span class="cmt">// 一定要 defer cancel，避免資源洩漏</span>
+
+<span class="kw">select</span> {
+<span class="kw">case</span> v := <-resultCh:
+    use(v)
+<span class="kw">case</span> <-ctx.Done():
+    fmt.Println(ctx.Err())  <span class="cmt">// context.DeadlineExceeded</span>
+}</code></pre>
+
+  <table class="compare">
+    <tr><th>方式</th><th>優點</th><th>缺點</th></tr>
+    <tr><td><code>time.After(d)</code></td><td>簡單直接</td><td>timer 無法提前 cancel，GC 壓力稍大</td></tr>
+    <tr><td><code>time.NewTimer(d)</code></td><td>可手動 Stop() 回收</td><td>要記得呼叫 Stop()</td></tr>
+    <tr><td><code>context.WithTimeout</code></td><td>可傳遞取消、支援 ctx.Err()</td><td>略複雜，需 defer cancel()</td></tr>
+  </table>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 9 — Cancellation
+═════════════════════════════════════════ -->
+<div class="section" id="cancellation">
+  <h2><span class="icon" style="background:rgba(124,106,247,.15)">❌</span> 取消模式（Cancellation）</h2>
+
+  <h3>用 <code>chan struct{}</code> + close 廣播取消</h3>
+  <pre><code><span class="cmt">// close(cancel) 會廣播給所有監聽者
+// 不像 cancel <- struct{}{} 只有一個 goroutine 收到</span>
+
+cancel := <span class="fn">make</span>(<span class="kw">chan</span> <span class="kw">struct</span>{})
+
+<span class="kw">go</span> <span class="fn">dataProcessor</span>(cancel)
+<span class="kw">go</span> <span class="fn">dataProcessor</span>(cancel)  <span class="cmt">// 兩個都能收到取消</span>
+
+time.Sleep(<span class="num">3</span> * time.Second)
+<span class="fn">close</span>(cancel)  <span class="cmt">// 廣播取消信號</span></code></pre>
+
+  <h3>Worker 內部處理取消</h3>
+  <pre><code><span class="kw">func</span> <span class="fn">dataProcessor</span>(cancel <-<span class="kw">chan</span> <span class="kw">struct</span>{}) {
+    <span class="kw">defer</span> fmt.Println(<span class="str">"資源清理完成"</span>)  <span class="cmt">// defer 確保清理</span>
+
+    <span class="kw">for</span> i := <span class="num">1</span>; i <= <span class="num">20</span>; i++ {
+        <span class="kw">select</span> {
+        <span class="kw">case</span> <-cancel:
+            fmt.Println(<span class="str">"收到取消，停止"</span>)
+            <span class="kw">return</span>
+        <span class="kw">default</span>:
+            <span class="cmt">// 非阻塞檢查，有工作就繼續</span>
+            doWork(i)
+        }
+        time.Sleep(<span class="num">300</span> * time.Millisecond)
+    }
+}</code></pre>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">close vs send 比較</div>
+      <ul>
+        <li><code>close(ch)</code> — 廣播，所有 goroutine 都收到</li>
+        <li><code>ch &lt;- struct{}{}</code> — 點對點，只有一個收到</li>
+        <li>取消通常用 close 廣播</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">context 是更好的選擇</div>
+      <ul>
+        <li>支援超時 <code>WithTimeout</code></li>
+        <li>支援截止時間 <code>WithDeadline</code></li>
+        <li>可傳值 <code>WithValue</code></li>
+        <li>整個呼叫鏈一起取消</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 10 — Pipeline
+═════════════════════════════════════════ -->
+<div class="section" id="pipeline">
+  <h2><span class="icon" style="background:rgba(86,207,178,.15)">🔧</span> Pipeline 模式</h2>
+
+  <p>將資料處理拆成多個階段，每個階段是獨立 goroutine，用 channel 串接，形成流水線。</p>
+
+  <div class="flow" style="margin-bottom:16px">
+    <div class="flow-box">Source</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-chan">rawCh</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box">Clean</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-chan">cleanCh</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box">Validate</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-chan">fmtCh</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box">Output</div>
+  </div>
+
+  <pre><code>rawCh   := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">string</span>)
+cleanCh := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">string</span>)
+outCh   := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">string</span>)
+
+<span class="kw">go</span> <span class="fn">source</span>(rawCh, rawData)      <span class="cmt">// 生產，最後 close(rawCh)</span>
+<span class="kw">go</span> <span class="fn">clean</span>(rawCh, cleanCh)       <span class="cmt">// for range rawCh，最後 close(cleanCh)</span>
+<span class="kw">go</span> <span class="fn">validate</span>(cleanCh, outCh)    <span class="cmt">// for range cleanCh，最後 close(outCh)</span>
+
+<span class="kw">for</span> result := <span class="kw">range</span> outCh {    <span class="cmt">// 主程式消費最終結果</span>
+    fmt.Println(result)
+}</code></pre>
+
+  <div class="card">
+    <div class="card-title">Pipeline 規則</div>
+    <ul>
+      <li>每個階段函數：接收 <code>&lt;-chan T</code> 輸入，發送 <code>chan&lt;- U</code> 輸出</li>
+      <li>每個階段處理完所有資料後 <strong>必須 close 輸出 channel</strong>，通知下游</li>
+      <li>下游用 <code>for range</code> 自動偵測上游關閉</li>
+      <li>錯誤處理：加一個 <code>errCh chan error</code> 平行傳遞錯誤</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 11 — Fan-out / Fan-in
+═════════════════════════════════════════ -->
+<div class="section" id="fanout">
+  <h2><span class="icon" style="background:rgba(245,158,78,.15)">🌿</span> Fan-out / Fan-in 模式</h2>
+
+  <div class="flow" style="margin-bottom:16px">
+    <div class="flow-box">Dispatcher</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-chan">jobCh</div>
+    <span class="flow-arrow">→</span>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <div class="flow-box">Worker 1</div>
+      <div class="flow-box">Worker 2</div>
+      <div class="flow-box">Worker N</div>
+    </div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-chan">resultCh</div>
+    <span class="flow-arrow">→</span>
+    <div class="flow-box">Collector</div>
+  </div>
+
+  <pre><code><span class="kw">var</span> wg sync.WaitGroup
+jobCh    := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">int</span>)
+resultCh := <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">int</span>)
+
+<span class="cmt">// Fan-out: 分發任務</span>
+<span class="kw">go func</span>() {
+    <span class="kw">for</span> _, v := <span class="kw">range</span> data { jobCh <- v }
+    <span class="fn">close</span>(jobCh)
+}()
+
+<span class="cmt">// 多個 worker 並發處理</span>
+<span class="kw">for</span> i := <span class="num">0</span>; i < workerCount; i++ {
+    wg.<span class="fn">Add</span>(<span class="num">1</span>)
+    <span class="kw">go func</span>() {
+        <span class="kw">defer</span> wg.<span class="fn">Done</span>()
+        <span class="kw">for</span> j := <span class="kw">range</span> jobCh {
+            resultCh <- j * j
+        }
+    }()
+}
+
+<span class="cmt">// Fan-in: 等所有 worker 完成後關閉結果 channel</span>
+<span class="kw">go func</span>() { wg.<span class="fn">Wait</span>(); <span class="fn">close</span>(resultCh) }()
+
+<span class="cmt">// 收集所有結果</span>
+sum := <span class="num">0</span>
+<span class="kw">for</span> r := <span class="kw">range</span> resultCh { sum += r }</code></pre>
+
+  <table class="compare">
+    <tr><th></th><th>Fan-out</th><th>Fan-in</th></tr>
+    <tr><td>方向</td><td>一到多（分發）</td><td>多到一（匯聚）</td></tr>
+    <tr><td>目的</td><td>並發處理，利用多核</td><td>合併多個 channel 結果</td></tr>
+    <tr><td>關鍵</td><td>close jobCh 通知 worker 沒有更多工作</td><td>WaitGroup + close resultCh</td></tr>
+  </table>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 12 — Worker Pool
+═════════════════════════════════════════ -->
+<div class="section" id="workerpool">
+  <h2><span class="icon" style="background:rgba(124,106,247,.15)">👷</span> Worker Pool 模式</h2>
+
+  <p>維持固定數量的常駐 Worker，持續處理請求，支援優雅關閉。</p>
+
+  <pre><code><span class="kw">type</span> <span class="tp">Request</span> <span class="kw">struct</span> {
+    ID      <span class="tp">int</span>
+    ReplyCh <span class="kw">chan</span> <span class="kw">struct</span>{}   <span class="cmt">// 回應給每個 client 的私有 channel</span>
+}
+
+<span class="cmt">// Pool Manager：從 availableWorkerQueue 取 worker，分配請求</span>
+<span class="kw">func</span> (pm *<span class="tp">WorkerPoolManager</span>) <span class="fn">StartService</span>() {
+    <span class="kw">for</span> req := <span class="kw">range</span> pm.requestPool {  <span class="cmt">// requestPool 關閉時自動結束</span>
+        <span class="kw">select</span> {
+        <span class="kw">case</span> w := <-pm.availableWorkerQueue:
+            <span class="kw">go</span> pm.<span class="fn">processRequest</span>(w, req)  <span class="cmt">// worker 處理完後放回 queue</span>
+        <span class="kw">case</span> <-ctx.Done():
+            <span class="kw">return</span>
+        }
+    }
+}</code></pre>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">關鍵設計</div>
+      <ul>
+        <li>Worker queue 是 buffered channel（容量 = worker 數）</li>
+        <li>Worker 處理完 → 放回 queue，形成循環</li>
+        <li>每個 Request 攜帶私有 <code>chan struct{}</code>，worker 完成後通知 client</li>
+        <li>關閉 requestPool 觸發優雅停止</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">與 Fan-out 比較</div>
+      <ul>
+        <li><strong>Fan-out：</strong>worker 用完就結束（一次性）</li>
+        <li><strong>Worker Pool：</strong>worker 持續存活，重複使用</li>
+        <li>Worker Pool 更適合長跑服務（HTTP server、job queue）</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 13 — Error Handling
+═════════════════════════════════════════ -->
+<div class="section" id="error-handling">
+  <h2><span class="icon" style="background:rgba(240,107,107,.15)">🛡️</span> 並發錯誤處理</h2>
+
+  <pre><code><span class="kw">var</span> errorChan  <span class="kw">chan</span> <span class="tp">error</span>     = <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">error</span>)
+<span class="kw">var</span> resultChan <span class="kw">chan</span> <span class="tp">Result</span>   = <span class="fn">make</span>(<span class="kw">chan</span> <span class="tp">Result</span>)
+<span class="kw">var</span> cancelChan <span class="kw">chan</span> <span class="kw">struct</span>{} = <span class="fn">make</span>(<span class="kw">chan</span> <span class="kw">struct</span>{})
+
+<span class="cmt">// worker 內：先檢查取消，再做工作</span>
+<span class="kw">select</span> {
+<span class="kw">case</span> <-cancelChan:
+    resultChan <- Result{Success: <span class="kw">false</span>}; <span class="kw">return</span>
+<span class="kw">case</span> <-time.After(workDuration):
+    <span class="kw">if</span> failed {
+        errorChan <- err
+    } <span class="kw">else</span> {
+        resultChan <- result
+    }
+}
+
+<span class="cmt">// 主程式：發現錯誤 → close(cancelChan) 廣播取消</span>
+<span class="kw">for</span> i := <span class="num">0</span>; i < total; i++ {
+    <span class="kw">select</span> {
+    <span class="kw">case</span> err := <-errorChan:
+        fmt.Println(err)
+        <span class="fn">close</span>(cancelChan)  <span class="cmt">// 廣播取消所有 worker</span>
+    <span class="kw">case</span> r := <-resultChan:
+        collect(r)
+    }
+}</code></pre>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <div>多個 goroutine 可能同時送 error，但 <code>close(cancelChan)</code> 只能呼叫一次。需用 <code>sync.Once</code> 或 <code>select</code> 加 default 保護。</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 14 — Protobuf Basics
+═════════════════════════════════════════ -->
+<div class="section" id="proto-basics">
+  <h2><span class="icon" style="background:rgba(86,207,178,.15)">📦</span> Protocol Buffers 基礎</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">為什麼用 Protobuf？</div>
+      <ul>
+        <li>比 JSON 小 3~10 倍（二進位編碼）</li>
+        <li>序列化/反序列化更快</li>
+        <li><strong>強型別</strong>，跨語言共享 schema</li>
+        <li>自動生成 Go struct 和方法</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">主要用途</div>
+      <ul>
+        <li>gRPC 服務的訊息格式</li>
+        <li>微服務間的 API contract</li>
+        <li>高效能資料儲存/傳輸</li>
+        <li>跨語言 SDK（Go/Java/Python 共用 .proto）</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>.proto 檔案語法</h3>
+  <pre><code>syntax = <span class="str">"proto3"</span>;
+package main;
+option go_package = <span class="str">"./;main"</span>;
+import <span class="str">"validate/validate.proto"</span>;
+
+message PersonValidated {
+  string name  = <span class="num">1</span>;   <span class="cmt">// 欄位編號（1-15 用 1 byte，省空間）</span>
+  int32  age   = <span class="num">2</span>;
+  string email = <span class="num">3</span>;
+
+  repeated string phones = <span class="num">4</span>;  <span class="cmt">// repeated = 陣列</span>
+
+  AddressValidated address = <span class="num">5</span>;  <span class="cmt">// 嵌套 message</span>
+}</code></pre>
+
+  <table class="compare">
+    <tr><th>概念</th><th>說明</th></tr>
+    <tr><td><code>message</code></td><td>定義資料結構（類似 struct）</td></tr>
+    <tr><td>欄位編號</td><td>1~15 佔 1 byte，16~2047 佔 2 bytes，不可重複、不可改</td></tr>
+    <tr><td><code>repeated</code></td><td>可重複欄位（slice）</td></tr>
+    <tr><td><code>optional</code></td><td>proto3 預設都是 optional，無值傳零值</td></tr>
+    <tr><td>Wire format</td><td>二進位，不包含欄位名稱（靠編號辨識）</td></tr>
+  </table>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 15 — protoc-gen-validate
+═════════════════════════════════════════ -->
+<div class="section" id="proto-validate">
+  <h2><span class="icon" style="background:rgba(124,106,247,.15)">✅</span> protoc-gen-validate</h2>
+
+  <p>在 <code>.proto</code> 欄位上加驗證規則，自動生成 <code>Validate()</code> 方法，無需手寫驗證邏輯。</p>
+
+  <pre><code>message PersonValidated {
+  <span class="cmt">// 字串：長度、格式</span>
+  string name = <span class="num">1</span> [(validate.rules).string = {
+    min_len: <span class="num">2</span>, max_len: <span class="num">50</span>,
+    pattern: <span class="str">"^[\\p{L}\\s]+$"</span>
+  }];
+
+  <span class="cmt">// 數值：範圍</span>
+  int32 age = <span class="num">2</span> [(validate.rules).int32 = {
+    gte: <span class="num">0</span>, lte: <span class="num">150</span>
+  }];
+
+  <span class="cmt">// Email 格式驗證</span>
+  string email = <span class="num">3</span> [(validate.rules).string.email = true];
+
+  <span class="cmt">// 陣列：元素數量 + 每個元素的規則</span>
+  repeated string phones = <span class="num">4</span> [(validate.rules).repeated = {
+    min_items: <span class="num">1</span>, max_items: <span class="num">5</span>,
+    items: { string: { pattern: <span class="str">"^[0-9\\-\\+]{9,15}$"</span> } }
+  }];
+
+  <span class="cmt">// 嵌套 message 必填</span>
+  AddressValidated address = <span class="num">5</span> [(validate.rules).message.required = true];
+}</code></pre>
+
+  <h3>Go 使用方式</h3>
+  <pre><code>person := &dto.PersonValidated{
+    Name:  <span class="str">"張三"</span>,
+    Age:   <span class="num">30</span>,
+    Email: <span class="str">"test@example.com"</span>,
+}
+
+<span class="kw">if</span> err := person.<span class="fn">Validate</span>(); err != nil {
+    fmt.Printf(<span class="str">"驗證失敗: %v\n"</span>, err)
+} <span class="kw">else</span> {
+    fmt.Println(<span class="str">"驗證通過"</span>)
+}</code></pre>
+
+  <table class="compare">
+    <tr><th>規則</th><th>用法</th></tr>
+    <tr><td>字串長度</td><td><code>min_len: 2, max_len: 50</code></td></tr>
+    <tr><td>字串格式</td><td><code>pattern: "^regex$"</code></td></tr>
+    <tr><td>Email</td><td><code>string.email = true</code></td></tr>
+    <tr><td>數值範圍</td><td><code>gte: 0, lte: 150</code> (int32/float)</td></tr>
+    <tr><td>陣列長度</td><td><code>min_items: 1, max_items: 5</code></td></tr>
+    <tr><td>Message 必填</td><td><code>message.required = true</code></td></tr>
+    <tr><td>非空字串</td><td><code>string.min_len = 1</code></td></tr>
+  </table>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 16 — Proto Go Integration
+═════════════════════════════════════════ -->
+<div class="section" id="proto-go">
+  <h2><span class="icon" style="background:rgba(245,158,78,.15)">🔗</span> Protobuf 與 Go 整合</h2>
+
+  <h3>工具鏈</h3>
+  <pre><code><span class="cmt"># 安裝</span>
+go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+go install github.com/envoyproxy/protoc-gen-validate@latest
+
+<span class="cmt"># 生成 Go 程式碼</span>
+protoc \
+  --go_out=./dto \
+  --validate_out="lang=go:./dto" \
+  --proto_path=. \
+  person_validated.proto</code></pre>
+
+  <h3>生成的檔案結構</h3>
+  <pre><code>dto/
+  person_validated.pb.go          <span class="cmt">// protoc-gen-go 生成：struct + Marshal/Unmarshal</span>
+  person_validated.pb.validate.go <span class="cmt">// protoc-gen-validate 生成：Validate() 方法</span></code></pre>
+
+  <div class="card">
+    <div class="card-title">重要概念</div>
+    <ul>
+      <li><strong>Marshal：</strong><code>proto.Marshal(msg)</code> → <code>[]byte</code>（二進位）</li>
+      <li><strong>Unmarshal：</strong><code>proto.Unmarshal(data, msg)</code> → struct</li>
+      <li><strong>JSON：</strong><code>protojson.Marshal(msg)</code> 可轉 JSON</li>
+      <li><strong>零值行為：</strong>proto3 省略零值欄位，接收方收到零值 — 設計時需注意</li>
+      <li><strong>欄位編號永遠不能改</strong>，改了會破壞 binary compatibility</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 17 — Interview Q&A
+═════════════════════════════════════════ -->
+<div class="section" id="interview-qa">
+  <h2><span class="icon" style="background:rgba(124,106,247,.15)">🎯</span> 常見面試題 Q&A</h2>
+
+  <div class="interview-box">
+    <div class="title">Q1：Unbuffered 和 Buffered channel 的差異？</div>
+    <p>Unbuffered channel 每次 send 都阻塞，直到有 goroutine 接收，發送方和接收方必須同時就緒（強同步）。Buffered channel 有緩衝區，send 只在緩衝滿時阻塞，適合解耦生產者和消費者速度。</p>
+  </div>
+
+  <div class="interview-box">
+    <div class="title">Q2：如何避免 goroutine 洩漏（goroutine leak）？</div>
+    <ul>
+      <li>確保 goroutine 有退出條件：監聽 <code>ctx.Done()</code> 或 close channel</li>
+      <li>Channel 永遠有人 send/recv，避免永久阻塞</li>
+      <li>用 WaitGroup 追蹤，確保所有 goroutine 都能結束</li>
+      <li>避免在沒有 receiver 的情況下 send 到 channel</li>
+    </ul>
+  </div>
+
+  <div class="interview-box">
+    <div class="title">Q3：select 的 default 有什麼作用？</div>
+    <p>讓 select 非阻塞：當所有 channel 都沒有資料時，執行 default 分支而不是等待。常用於：非阻塞嘗試讀寫、輪詢檢查（搭配 for 迴圈）、取消信號的非阻塞檢查（檢查後繼續工作）。</p>
+  </div>
+
+  <div class="interview-box">
+    <div class="title">Q4：什麼情況會 deadlock？</div>
+    <ul>
+      <li>主 goroutine 等待自己發出的 send（沒有其他 goroutine 接收）</li>
+      <li>所有 goroutine 都在等同一個無人 send 的 channel</li>
+      <li>雙向互等（A 等 B，B 等 A）</li>
+      <li>Buffered channel 滿了又沒有 receiver</li>
+    </ul>
+  </div>
+
+  <div class="interview-box">
+    <div class="title">Q5：goroutine 和 OS thread 的差異？</div>
+    <ul>
+      <li><strong>大小：</strong>goroutine 初始 stack ~2KB，thread ~1MB</li>
+      <li><strong>排程：</strong>goroutine 由 Go runtime (M:N scheduler) 管理，thread 由 OS 管理</li>
+      <li><strong>成本：</strong>建立/切換 goroutine 遠比 thread 便宜</li>
+      <li><strong>通訊：</strong>goroutine 用 channel，thread 用 mutex/semaphore</li>
+    </ul>
+  </div>
+
+  <div class="interview-box">
+    <div class="title">Q6：如何讓多個 goroutine 同時收到取消信號？</div>
+    <p>使用 <code>close(cancelCh)</code> 廣播：關閉後所有在 <code>&lt;-cancelCh</code> 阻塞的 goroutine 都會立即收到零值並繼續執行。或使用 <code>context.WithCancel</code>，呼叫 <code>cancel()</code> 同樣廣播給所有 <code>&lt;-ctx.Done()</code>。</p>
+  </div>
+
+  <div class="interview-box">
+    <div class="title">Q7：Semaphore 和 Worker Pool 的差異？</div>
+    <ul>
+      <li><strong>Semaphore：</strong>每個任務自己啟 goroutine，只限制同時活躍數量上限；任務完成 goroutine 就消失</li>
+      <li><strong>Worker Pool：</strong>固定數量的常駐 goroutine 持續等待任務；goroutine 重複使用，適合服務型場景</li>
+    </ul>
+  </div>
+
+  <div class="interview-box">
+    <div class="title">Q8：Protobuf vs JSON 各有什麼優缺點？</div>
+    <table class="compare" style="margin-top:8px">
+      <tr><th></th><th>Protobuf</th><th>JSON</th></tr>
+      <tr><td>大小</td><td>小 3~10x</td><td>較大（含欄位名）</td></tr>
+      <tr><td>速度</td><td>序列化更快</td><td>較慢</td></tr>
+      <tr><td>可讀性</td><td>二進位，不可讀</td><td>可讀</td></tr>
+      <tr><td>Schema</td><td>強型別，必須 .proto</td><td>無 schema（彈性）</td></tr>
+      <tr><td>適用場景</td><td>gRPC、高效能服務</td><td>REST API、debugging</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SECTION 18 — Gotchas
+═════════════════════════════════════════ -->
+<div class="section" id="gotchas">
+  <h2><span class="icon" style="background:rgba(240,107,107,.15)">🚩</span> 常見陷阱整理</h2>
+
+  <div class="grid2">
+    <div>
+      <h3>❌ for 迴圈內的 goroutine 閉包</h3>
+      <pre><code><span class="cmt">// 錯誤：所有 goroutine 共享同一個 i</span>
+<span class="kw">for</span> i := <span class="num">0</span>; i < <span class="num">5</span>; i++ {
+    <span class="kw">go func</span>() {
+        fmt.Println(i)  <span class="cmt">// 可能全印 5</span>
+    }()
+}
+
+<span class="cmt">// 正確：傳入參數複製 i</span>
+<span class="kw">for</span> i := <span class="num">0</span>; i < <span class="num">5</span>; i++ {
+    <span class="kw">go func</span>(id <span class="tp">int</span>) {
+        fmt.Println(id)  <span class="cmt">// 正確</span>
+    }(i)
+}</code></pre>
+    </div>
+    <div>
+      <h3>❌ time.After 在迴圈內</h3>
+      <pre><code><span class="cmt">// 錯誤：每次迴圈重建 timer</span>
+<span class="kw">for</span> i < total {
+    <span class="kw">select</span> {
+    <span class="kw">case</span> r := <-ch:
+        ...
+    <span class="kw">case</span> <-time.After(timeout):  <span class="cmt">// ❌</span>
+        <span class="kw">break</span>
+    }
+}
+
+<span class="cmt">// 正確：迴圈外建立一次</span>
+deadline := time.After(timeout)
+<span class="kw">for</span> i < total {
+    <span class="kw">select</span> {
+    <span class="kw">case</span> r := <-ch: ...
+    <span class="kw">case</span> <-deadline: ...  <span class="cmt">// ✅</span>
+    }
+}</code></pre>
+    </div>
+    <div>
+      <h3>❌ 忘記 close semaphore token</h3>
+      <pre><code><span class="cmt">// 錯誤：崩潰後不釋放</span>
+sem <- <span class="kw">struct</span>{}{}
+doWork()
+<-sem  <span class="cmt">// 如果 doWork panic，卡住</span>
+
+<span class="cmt">// 正確：defer 確保釋放</span>
+sem <- <span class="kw">struct</span>{}{}
+<span class="kw">defer func</span>() { <-sem }()
+doWork()</code></pre>
+    </div>
+    <div>
+      <h3>❌ 發送到已關閉的 channel</h3>
+      <pre><code><span class="cmt">// 常發生於：多個 producer，
+// 其中一個 close 了 channel，
+// 另一個還在 send → panic</span>
+
+<span class="cmt">// 解法 1：用 recover 捕捉 panic</span>
+<span class="cmt">// 解法 2：只讓一個 goroutine 負責關閉</span>
+<span class="cmt">// 解法 3：用 sync.Once 保證只 close 一次</span>
+<span class="kw">var</span> once sync.Once
+<span class="fn">safeClose</span> := <span class="kw">func</span>() {
+    once.<span class="fn">Do</span>(<span class="kw">func</span>() { <span class="fn">close</span>(ch) })
+}</code></pre>
+    </div>
+    <div>
+      <h3>❌ context.WithTimeout 忘記 cancel</h3>
+      <pre><code><span class="cmt">// 忘記 cancel 造成資源洩漏</span>
+ctx, _ := context.<span class="fn">WithTimeout</span>(...)
+
+<span class="cmt">// 正確：一定 defer cancel</span>
+ctx, cancel := context.<span class="fn">WithTimeout</span>(
+    context.Background(), time.Second)
+<span class="kw">defer</span> <span class="fn">cancel</span>()</code></pre>
+    </div>
+    <div>
+      <h3>❌ Protobuf 欄位編號變更</h3>
+      <pre><code><span class="cmt">// proto3 欄位編號決定 wire format
+// 不能修改已發布的欄位編號！</span>
+
+<span class="cmt">// ❌ 破壞 binary compatibility</span>
+string name = 2;  <span class="cmt">// 原本是 1</span>
+
+<span class="cmt">// ✅ 正確：保留舊編號，加新欄位用新編號</span>
+string name = 1;
+string nickname = 6;  <span class="cmt">// 新欄位用新編號</span></code></pre>
+    </div>
+  </div>
+
+  <hr>
+
+  <h3>速記卡</h3>
+  <div class="grid3">
+    <div class="card" style="border-color: rgba(124,106,247,.4)">
+      <div class="card-title" style="color: var(--accent)">Channel 操作</div>
+      <code>ch := make(chan T)</code><br>
+      <code>ch := make(chan T, n)</code><br>
+      <code>ch &lt;- val</code><br>
+      <code>val := &lt;-ch</code><br>
+      <code>val, ok := &lt;-ch</code><br>
+      <code>close(ch)</code><br>
+      <code>for v := range ch</code>
+    </div>
+    <div class="card" style="border-color: rgba(86,207,178,.4)">
+      <div class="card-title" style="color: var(--accent2)">同步工具</div>
+      <code>sync.WaitGroup</code><br>
+      <code>sync.Mutex</code><br>
+      <code>sync.Once</code><br>
+      <code>sync/atomic</code><br>
+      <code>context.WithTimeout</code><br>
+      <code>context.WithCancel</code>
+    </div>
+    <div class="card" style="border-color: rgba(245,158,78,.4)">
+      <div class="card-title" style="color: var(--accent3)">模式一覽</div>
+      Pipeline: 鏈式 goroutine<br>
+      Fan-out: 1→N 分發<br>
+      Fan-in: N→1 匯聚<br>
+      Worker Pool: 常駐 worker<br>
+      Semaphore: 限制並發數<br>
+      Timeout: select+After
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// Highlight active sidebar link on scroll
+const sections = document.querySelectorAll('.section[id]');
+const links = document.querySelectorAll('#sidebar a');
+
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(l => l.classList.remove('active'));
+      const active = document.querySelector(`#sidebar a[href="#${e.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
